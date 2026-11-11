@@ -130,6 +130,7 @@ object SyncEngine {
                 },
             )
         if (isNew) {
+            body.put("client_id", reminder.id) // idempotent create: safe to retry
             upsertReminder(ctx, reminder.copy(updatedAtMs = now))
             enqueueAndFlush(
                 ctx,
@@ -149,6 +150,7 @@ object SyncEngine {
         val body = JSONObject().put("title", series.title).put("body", series.body)
             .put("rule", series.rule)
         if (isNew) {
+            body.put("client_id", series.id) // idempotent create: safe to retry
             upsertSeries(ctx, series.copy(updatedAtMs = now))
             enqueueAndFlush(
                 ctx,
@@ -193,6 +195,7 @@ object SyncEngine {
         val body = JSONObject().put("name", place.name).put("lat", place.lat)
             .put("lng", place.lng).put("radius_m", place.radiusM).put("address", place.address)
         if (isNew) {
+            body.put("client_id", place.id) // idempotent create: safe to retry
             upsertPlace(ctx, place.copy(updatedAtMs = now))
             enqueueAndFlush(
                 ctx,
