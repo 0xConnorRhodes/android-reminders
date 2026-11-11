@@ -3,6 +3,14 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Location reminders: the app holds geofences for saved places and
+         fires locally on a crossing. Background location ("Allow all the
+         time") is what lets crossings fire while the app is closed; it is
+         requested from the Places UI with the rationale shown there. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
             android:allowBackup="true"
@@ -28,5 +36,24 @@
                 <action android:name="org.unifiedpush.android.connector.PUSH_EVENT" />
             </intent-filter>
         </service>
+
+        <!-- Notification action buttons (Done / Snooze 20m). -->
+        <receiver
+                android:name=".ActionReceiver"
+                android:exported="false" />
+
+        <!-- Geofence transitions from Play Services. -->
+        <receiver
+                android:name=".GeofenceReceiver"
+                android:exported="false" />
+
+        <!-- Restore geofences + push registration after reboot. -->
+        <receiver
+                android:name=".BootReceiver"
+                android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

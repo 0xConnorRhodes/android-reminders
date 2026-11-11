@@ -1,0 +1,51 @@
+package com.connor.reminders
+
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+/** Minimal blocking JSON client for /reminders/*; background threads only.
+ *  Returns (status, body); status 0 means the request never landed (offline). */
+object ApiClient {
+    fun request(method: String, path: String, body: JSONObject?): Pair<Int, JSONObject?> {
+        val connection = URL(BuildConfig.API_BASE + path).openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = method
+            connection.connectTimeout = 10_000
+            connection.readTimeout = 15_000
+            connection.setRequestProperty("x-reminders-token", BuildConfig.REMINDERS_TOKEN)
+            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            if (body != null) {
+                connection.doOutput = true
+                connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            }
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+            val text = stream?.readBytes()?.toString(Charsets.UTF_8)
+            return code to text?.let { runCatching { JSONObject(it) }.getOrNull() }
+        } catch (e: Exception) {
+            return 0 to null
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    fun getState(): Pair<Int, JSONObject?> = request("GET", "/reminders", null)
+
+    fun registerPush(deviceId: String, endpoint: String, timezone: String): Boolean {
+        val body = JSONObject().put("deviceId", deviceId).put("endpoint", endpoint)
+            .put("timezone", timezone)
+        return request("POST", "/reminders/push/register", body).first in 200..299
+    }
+
+    fun reportTimezone(deviceId: String, timezone: String): Boolean =
+        request(
+            "POST", "/reminders/device/timezone",
+            JSONObject().put("deviceId", deviceId).put("timezone", timezone),
+        ).first in 200..299
+
+    fun unregisterPush(deviceId: String) {
+        request("DELETE", "/reminders/push/register/" + URLEncoder.encode(deviceId, "UTF-8"), null)
+    }
+}

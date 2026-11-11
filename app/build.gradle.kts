@@ -65,6 +65,9 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     // UnifiedPush connector, same version as the clock app (3.0.10).
     implementation("org.unifiedpush.android:connector:3.0.10")
+    // Geofencing + fused location for phone-side location reminders.
+    implementation("com.google.android.gms:play-services-location:21.3.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
 }
