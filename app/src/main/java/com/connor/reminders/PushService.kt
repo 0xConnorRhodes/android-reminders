@@ -22,18 +22,27 @@ class RemindersPushService : PushService() {
 
     override fun onNewEndpoint(endpoint: PushEndpoint, instance: String) {
         // Persist FIRST, before any network call (one-shot callback).
-        ReminderStore.saveEndpoint(applicationContext, endpoint.url)
+        LocalStore.saveEndpoint(applicationContext, endpoint.url)
         scope.launch { PushRegistrar.shipSavedEndpoint(applicationContext) }
     }
 
     override fun onMessage(message: PushMessage, instance: String) {
         val raw = runCatching { String(message.content) }.getOrDefault("")
-        val item = ReminderItem.parsePush(raw, System.currentTimeMillis()) ?: run {
+        val pushed = Reminder.parsePush(raw, System.currentTimeMillis()) ?: run {
             Log.w(TAG, "unexpected push payload")
             return
         }
-        ReminderStore.addItem(applicationContext, item)
+        // Merge into the cache: the full server copy (with trigger/series
+        // info) wins when present; the push marks it fired either way.
+        val cached = LocalStore.cache(applicationContext).reminders.firstOrNull { it.id == pushed.id }
+        val item = (cached ?: pushed).copy(
+            status = "fired",
+            firedAtMs = System.currentTimeMillis(),
+        )
+        SyncEngine.upsertReminder(applicationContext, item)
+        // Always show it, however old: no expiry check anywhere.
         Notifier.post(applicationContext, item)
+        scope.launch { SyncEngine.refresh(applicationContext) }
     }
 
     override fun onRegistrationFailed(reason: FailedReason, instance: String) {
@@ -41,10 +50,10 @@ class RemindersPushService : PushService() {
     }
 
     override fun onUnregistered(instance: String) {
-        val deviceId = ReminderStore.deviceId(applicationContext)
-        val hadEndpoint = ReminderStore.endpoint(applicationContext) != null
-        ReminderStore.clearEndpoint(applicationContext)
-        if (hadEndpoint) scope.launch { RemindersApi.unregisterPush(deviceId) }
+        val deviceId = LocalStore.deviceId(applicationContext)
+        val hadEndpoint = LocalStore.endpoint(applicationContext) != null
+        LocalStore.clearEndpoint(applicationContext)
+        if (hadEndpoint) scope.launch { ApiClient.unregisterPush(deviceId) }
     }
 
     companion object {
@@ -53,12 +62,19 @@ class RemindersPushService : PushService() {
 }
 
 object PushRegistrar {
-    /** Re-ship the saved endpoint on every app open until the server confirms
-     *  it. The server upserts by deviceId, so retries are idempotent. */
+    /** Re-ship the saved endpoint (with the phone's current timezone, so
+     *  series follow the phone) on every app open until the server
+     *  confirms it. The server upserts by deviceId, so retries are
+     *  idempotent. */
     fun shipSavedEndpoint(ctx: android.content.Context): Boolean {
-        val endpoint = ReminderStore.endpoint(ctx) ?: return false
-        val ok = RemindersApi.registerPush(ReminderStore.deviceId(ctx), endpoint)
-        if (ok) ReminderStore.markRegistered(ctx)
+        val endpoint = LocalStore.endpoint(ctx) ?: return false
+        val ok = ApiClient.registerPush(
+            LocalStore.deviceId(ctx), endpoint, LocalStore.currentTimezone(),
+        )
+        if (ok) {
+            LocalStore.markRegistered(ctx)
+            LocalStore.markTimezoneReported(ctx, LocalStore.currentTimezone())
+        }
         return ok
     }
 

@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Reminders v2 views: each tab renders its section; the create form opens
+# with the repeat picker.
+. "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
+e2e_launch "$E2E_PKG"
+e2e_wait_text "Upcoming" 30
+
+# Recurring tab
+read -r x y <<< "$(e2e_node_center "Recurring")"
+adb_e shell input tap "$x" "$y"
+e2e_wait_text "No recurring reminders" 15
+e2e_screenshot "reminders-recurring-empty"
+
+# Past tab
+read -r x y <<< "$(e2e_node_center "Past")"
+adb_e shell input tap "$x" "$y"
+e2e_wait_text "Done in the last" 15
+e2e_screenshot "reminders-past"
+
+# Places tab
+read -r x y <<< "$(e2e_node_center "Places")"
+adb_e shell input tap "$x" "$y"
+e2e_wait_text "Add place" 15
+e2e_screenshot "reminders-places"
+
+# Back to Upcoming, open the create form, check the repeat picker.
+read -r x y <<< "$(e2e_node_center "Upcoming")"
+adb_e shell input tap "$x" "$y"
+e2e_wait_text "New reminder" 15
+read -r x y <<< "$(e2e_node_center "New reminder")"
+adb_e shell input tap "$x" "$y"
+e2e_wait_text "At a time" 15
+e2e_assert_text "Repeat"
+e2e_assert_text "No repeat"
+e2e_assert_text "Daily"
+e2e_screenshot "reminders-create-form"
+adb_e shell input keyevent 4
