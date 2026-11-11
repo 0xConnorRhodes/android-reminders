@@ -5,8 +5,9 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-/** Minimal blocking JSON client for /reminders/*; background threads only.
- *  Returns (status, body); status 0 means the request never landed (offline). */
+/** Minimal blocking JSON client for the reminders API; background
+ *  threads only. Returns (status, body); status 0 means the request
+ *  never landed (offline). */
 object ApiClient {
     fun request(method: String, path: String, body: JSONObject?): Pair<Int, JSONObject?> {
         val connection = URL(BuildConfig.API_BASE + path).openConnection() as HttpURLConnection
