@@ -15,11 +15,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -41,6 +46,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -147,7 +153,8 @@ fun RemindersApp(
     requestLocationPermission: () -> Unit,
 ) {
     val ctx = LocalContext.current
-    var tab by remember { mutableIntStateOf(0) }
+    val pagerState = rememberPagerState(pageCount = { 4 })
+    val pagerScope = rememberCoroutineScope()
     var detail by remember { mutableStateOf<Reminder?>(null) }
     var snoozeFor by remember { mutableStateOf<Reminder?>(null) }
     var showCreate by remember { mutableStateOf(false) }
@@ -157,7 +164,17 @@ fun RemindersApp(
     var placeFormOpen by remember { mutableStateOf(false) }
     var placeBlockers by remember { mutableStateOf<List<Reminder>?>(null) }
 
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
+    // Edge-to-edge is enforced on targetSdk 35, so the window draws behind
+    // the status and navigation bars. Consume the REAL system-bar insets
+    // here, declaratively: the padding is recomputed from the current
+    // insets on every layout (fold/unfold, rotation), never accumulated
+    // and never a hardcoded status-bar height. Without this the header
+    // renders up into the status bar (worst on the unfolded layout).
+    Column(
+        Modifier.fillMaxSize()
+            .windowInsetsPadding(WindowInsets.systemBars)
+            .padding(16.dp),
+    ) {
         Text("Reminders", style = MaterialTheme.typography.headlineMedium)
         Text(status, style = MaterialTheme.typography.bodySmall)
         if (!online) {
@@ -168,41 +185,52 @@ fun RemindersApp(
         }
         if (queueCount > 0) Text("$queueCount change(s) queued", style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(8.dp))
-        TabRow(selectedTabIndex = tab) {
+        TabRow(selectedTabIndex = pagerState.currentPage) {
             listOf("Upcoming", "Recurring", "Past", "Places").forEachIndexed { i, label ->
-                Tab(selected = tab == i, onClick = { tab = i }, text = { Text(label) })
+                Tab(
+                    selected = pagerState.currentPage == i,
+                    onClick = { pagerScope.launch { pagerState.animateScrollToPage(i) } },
+                    text = { Text(label) },
+                )
             }
         }
         Spacer(Modifier.height(8.dp))
-        when (tab) {
-            0 -> UpcomingTab(state, onItem = { detail = it })
-            1 -> RecurringTab(
-                state,
-                onEdit = { editSeries = it },
-                onPause = { s, paused -> run { SyncEngine.setSeriesPaused(ctx, s, paused) } },
-                onDelete = { s -> run { SyncEngine.deleteSeries(ctx, s) } },
-            )
-            2 -> PastTab(state, onItem = { detail = it })
-            3 -> PlacesTab(
-                state,
-                hasPermission = GeofenceManager.hasLocationPermission(ctx),
-                hasBackground = GeofenceManager.hasBackgroundPermission(ctx),
-                onGrant = requestLocationPermission,
-                onAdd = { placeFormOpen = true },
-                onEdit = { editPlace = it },
-                onDelete = { place ->
-                    run {
-                        val blockers = SyncEngine.deletePlace(ctx, place)
-                        withContext(Dispatchers.Main) {
-                            when {
-                                blockers == null -> Toast.makeText(ctx, "Needs a connection to delete a place", Toast.LENGTH_LONG).show()
-                                blockers.isNotEmpty() -> placeBlockers = blockers
-                                else -> onReload()
+        // Pages swipe horizontally; the pager is the single source of truth
+        // for the selected tab, so the TabRow highlight/underline follows a
+        // swipe and a tab tap animates the pager to the same page. Each
+        // page scrolls vertically on its own (orthogonal nesting), so list
+        // scrolling is unaffected.
+        HorizontalPager(state = pagerState, modifier = Modifier.weight(1f)) { page ->
+            when (page) {
+                0 -> UpcomingTab(state, onItem = { detail = it })
+                1 -> RecurringTab(
+                    state,
+                    onEdit = { editSeries = it },
+                    onPause = { s, paused -> run { SyncEngine.setSeriesPaused(ctx, s, paused) } },
+                    onDelete = { s -> run { SyncEngine.deleteSeries(ctx, s) } },
+                )
+                2 -> PastTab(state, onItem = { detail = it })
+                else -> PlacesTab(
+                    state,
+                    hasPermission = GeofenceManager.hasLocationPermission(ctx),
+                    hasBackground = GeofenceManager.hasBackgroundPermission(ctx),
+                    onGrant = requestLocationPermission,
+                    onAdd = { placeFormOpen = true },
+                    onEdit = { editPlace = it },
+                    onDelete = { place ->
+                        run {
+                            val blockers = SyncEngine.deletePlace(ctx, place)
+                            withContext(Dispatchers.Main) {
+                                when {
+                                    blockers == null -> Toast.makeText(ctx, "Needs a connection to delete a place", Toast.LENGTH_LONG).show()
+                                    blockers.isNotEmpty() -> placeBlockers = blockers
+                                    else -> onReload()
+                                }
                             }
                         }
-                    }
-                },
-            )
+                    },
+                )
+            }
         }
         Spacer(Modifier.height(12.dp))
         Button(onClick = { showCreate = true }, modifier = Modifier.fillMaxWidth()) {
