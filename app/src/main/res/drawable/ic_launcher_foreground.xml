@@ -3,14 +3,58 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- presentation screen frame -->
-    <path
-        android:strokeColor="#3AC1EB"
-        android:strokeWidth="4"
-        android:fillColor="#00000000"
-        android:pathData="M30,34 L78,34 L78,70 L30,70 Z M38,78 L70,78" />
-    <!-- forward (next) arrow on the slide -->
-    <path
-        android:fillColor="#3AC1EB"
-        android:pathData="M46,44 L62,52 L46,60 Z" />
+    <!-- Ringing bell (white on the purple background), traced from the
+         approved mockup: dome with a top loop, a separate clapper below,
+         and two ringing arcs on each side. The glyph is designed in a
+         100-unit space and scaled by the group so the whole mark spans
+         roughly x 23..86, y 28..87 of the 108 viewport — inside the
+         adaptive-icon safe zone, so circle/squircle masks never clip
+         the bell or the outer arcs. -->
+    <group
+        android:scaleX="1.05"
+        android:scaleY="1.05"
+        android:translateX="1.5"
+        android:translateY="1.5">
+        <!-- top loop -->
+        <path
+            android:pathData="M44.5,30.5 A5.5,5.5 0 0 1 55.5,30.5"
+            android:fillColor="#00000000"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="3"
+            android:strokeLineCap="round" />
+        <!-- bell body -->
+        <path
+            android:pathData="M50,29 C39.5,29 34.5,37 34,46 C33.7,51 33.4,56.5 32.4,60.5 C31.4,64 29,66 27.5,68.3 C26.9,69.2 26.5,70.3 26.5,71 L73.5,71 C73.5,70.3 73.1,69.2 72.5,68.3 C71,66 68.6,64 67.6,60.5 C66.6,56.5 66.3,51 66,46 C65.5,37 60.5,29 50,29 Z"
+            android:fillColor="#FFFFFFFF" />
+        <!-- clapper -->
+        <path
+            android:pathData="M42,75 L58,75 A8,6 0 0 1 42,75 Z"
+            android:fillColor="#FFFFFFFF" />
+        <!-- ringing arcs, left -->
+        <path
+            android:pathData="M34,39 C29.8,44 29.8,52.5 33.6,57.5"
+            android:fillColor="#00000000"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="2.6"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M27,34 C20.8,41 20.8,54 26.6,62"
+            android:fillColor="#00000000"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="2.6"
+            android:strokeLineCap="round" />
+        <!-- ringing arcs, right -->
+        <path
+            android:pathData="M66,39 C70.2,44 70.2,52.5 66.4,57.5"
+            android:fillColor="#00000000"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="2.6"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M73,34 C79.2,41 79.2,54 73.4,62"
+            android:fillColor="#00000000"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="2.6"
+            android:strokeLineCap="round" />
+    </group>
 </vector>
