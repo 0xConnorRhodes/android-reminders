@@ -11,3 +11,12 @@ getting buried in a chat thread.
   `POST /reminders/push/register` on every app open.
 - No foreground service, no persistent notification.
 - Received reminders are persisted locally and listed in the app.
+- Pushes are signed (2026-11-12): the backend signs every
+  fan-out payload with its own Ed25519 key (a server-side secret);
+  this app carries only the public key (`RemindersKeys`) and verifies
+  signature, kind, target device, and single-use message ID before
+  posting the notification. Reminder pushes never expire. Refusals are
+  silent. After
+  posting, the app reports `notified` (or `failed` with a reason) to
+  `POST /reminders/push/result`, which the backend attaches to the
+  per-send delivery record available at `GET /reminders/deliveries`.

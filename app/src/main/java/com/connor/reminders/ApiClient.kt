@@ -49,4 +49,13 @@ object ApiClient {
     fun unregisterPush(deviceId: String) {
         request("DELETE", "/reminders/push/register/" + URLEncoder.encode(deviceId, "UTF-8"), null)
     }
+
+    /** Report the outcome of a verified push (notified | failed) so the
+     *  backend can attach it to the delivery record. Best effort: a lost
+     *  report never blocks the notification path. */
+    fun reportPushResult(messageId: String, deviceId: String, status: String, reason: String): Boolean {
+        val body = JSONObject().put("messageId", messageId).put("deviceId", deviceId)
+            .put("status", status).put("reason", reason)
+        return request("POST", "/reminders/push/result", body).first in 200..299
+    }
 }
