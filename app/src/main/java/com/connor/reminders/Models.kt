@@ -69,24 +69,6 @@ data class Reminder(
                 updatedAtMs = o.optLong("updated_at_ms"),
             )
         }
-
-        /** Parse a UnifiedPush payload; null when it is not a reminder. */
-        fun parsePush(raw: String, nowMs: Long): Reminder? {
-            val json = runCatching { JSONObject(raw) }.getOrNull() ?: return null
-            if (json.optString("kind") != "reminder") return null
-            val title = json.optString("title")
-            val body = json.optString("body")
-            if (title.isBlank() && body.isBlank()) return null
-            return Reminder(
-                id = json.optString("id").ifBlank { "push-$nowMs" },
-                title = title.ifBlank { body },
-                body = body,
-                status = "fired",
-                triggerType = "time",
-                firedAtMs = nowMs,
-                updatedAtMs = nowMs,
-            )
-        }
     }
 }
 

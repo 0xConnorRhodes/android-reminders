@@ -28,21 +28,49 @@ class RemindersPushService : PushService() {
 
     override fun onMessage(message: PushMessage, instance: String) {
         val raw = runCatching { String(message.content) }.getOrDefault("")
-        val pushed = Reminder.parsePush(raw, System.currentTimeMillis()) ?: run {
-            Log.w(TAG, "unexpected push payload")
+        val now = System.currentTimeMillis()
+        val deviceId = LocalStore.deviceId(applicationContext)
+        // Launcher-grade gate: signature, kind, expiry, target device,
+        // single use. Any refusal is silent (a log line, nothing else).
+        val verified = try {
+            SignedPush.parse(raw, now, deviceId, isUsed = {
+                LocalStore.isUsedMessage(applicationContext, it)
+            })
+        } catch (e: PushReject) {
+            Log.w(TAG, "refused push: ${e.reason}")
             return
         }
+        // Mark the message used before acting: a replay can never turn
+        // into a second notification, even if posting fails.
+        LocalStore.markMessageUsed(applicationContext, verified.messageId)
+        val pushed = verified.toReminder(now)
         // Merge into the cache: the full server copy (with trigger/series
         // info) wins when present; the push marks it fired either way.
         val cached = LocalStore.cache(applicationContext).reminders.firstOrNull { it.id == pushed.id }
         val item = (cached ?: pushed).copy(
             status = "fired",
-            firedAtMs = System.currentTimeMillis(),
+            firedAtMs = now,
         )
         SyncEngine.upsertReminder(applicationContext, item)
-        // Always show it, however old: no expiry check anywhere.
-        Notifier.post(applicationContext, item)
-        scope.launch { SyncEngine.refresh(applicationContext) }
+        // The reminder itself never expires in the state model; the
+        // expiry above bounds only how long a captured push stays
+        // usable. The state sync below still surfaces fired reminders
+        // whose push arrived too late to act on.
+        var reportStatus = "notified"
+        var reportReason = ""
+        try {
+            Notifier.post(applicationContext, item)
+        } catch (e: Exception) {
+            Log.w(TAG, "notification post failed: ${e.message}")
+            reportStatus = "failed"
+            reportReason = e.message ?: "notification post failed"
+        }
+        val status = reportStatus
+        val reason = reportReason
+        scope.launch {
+            ApiClient.reportPushResult(verified.messageId, deviceId, status, reason)
+            SyncEngine.refresh(applicationContext)
+        }
     }
 
     override fun onRegistrationFailed(reason: FailedReason, instance: String) {

@@ -23,24 +23,6 @@ class ModelsTest {
     )
 
     @Test
-    fun parsePushAcceptsReminder() {
-        val item = Reminder.parsePush(
-            """{"kind":"reminder","id":"abc","title":"Take Tylenol","body":"You can take it now"}""",
-            nowMs = 1234L,
-        )
-        assertEquals("abc", item?.id)
-        assertEquals("fired", item?.status)
-        assertEquals(1234L, item?.firedAtMs)
-    }
-
-    @Test
-    fun parsePushRejectsOtherKinds() {
-        assertNull(Reminder.parsePush("""{"kind":"clock"}""", 0L))
-        assertNull(Reminder.parsePush("not json", 0L))
-        assertNull(Reminder.parsePush("""{"kind":"reminder","title":"","body":""}""", 0L))
-    }
-
-    @Test
     fun apiViewJsonRoundTrip() {
         val raw = """
             {"id":"r1","title":"Trash","body":"take it out","status":"pending",
