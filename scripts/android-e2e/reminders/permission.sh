@@ -132,15 +132,15 @@ e2e_launch "$PKG"
 goto_places
 e2e_assert_text "Location: not granted"
 e2e_tap_text "Grant location permission"
-wait_first_of "Don't allow" >/dev/null
+wait_first_of "Don’t allow" "Don't allow" >/dev/null
 e2e_screenshot "perm-07-deny-prompt"
-e2e_tap_text "Don't allow"
+tap_first_of "Don’t allow" "Don't allow"
 sleep 1
 # Denied once: status stays truthful, and another tap re-prompts.
 e2e_assert_text "Location: not granted"
 e2e_tap_text "Grant location permission"
-wait_first_of "Don't allow" >/dev/null
-e2e_tap_text "Don't allow"
+wait_first_of "Don’t allow" "Don't allow" >/dev/null
+tap_first_of "Don’t allow" "Don't allow"
 sleep 1
 # Denied twice on API 30+ = permanently denied: the next tap must open
 # the app settings screen instead of silently doing nothing.
