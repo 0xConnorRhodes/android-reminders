@@ -46,6 +46,7 @@ capture() { # NAME — per-display screencap: while folded, plain screencap
 folded_y=""
 unfolded_y=""
 check_header() { # fold|unfold NAME
+    dismiss_anr
     e2e_wait_text "Reminders" 20
     e2e_assert_below_status_bar "Reminders"
     local bounds x1 y1 x2 y2
@@ -74,8 +75,23 @@ if [ -z "$(posture)" ]; then
     exit 1
 fi
 
+# Fresh AVDs: the POST_NOTIFICATIONS system prompt would cover the UI,
+# and a freshly booted fold AVD under load can throw a "System UI isn't
+# responding" dialog over everything (both seen on the first v3 run —
+# the dump then contains only the dialog and every app assertion fails
+# for an environment reason, not an app reason).
+adb_e shell pm grant "$E2E_PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+dismiss_anr() {
+    if e2e_text_on_screen "System UI isn't responding"; then
+        echo "e2e: dismissing System UI ANR dialog (emulator environment)" >&2
+        e2e_tap_text "Wait" || true
+        sleep 2
+    fi
+}
+
 # (1) Launch, fold: header below the status bar on the cover display.
 e2e_launch "$E2E_PKG"
+dismiss_anr
 e2e_wait_text "Reminders" 30
 set_posture fold
 check_header fold "fold-01-folded"

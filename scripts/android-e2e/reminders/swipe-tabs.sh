@@ -16,17 +16,51 @@ swipe_pages() { # next|prev — mid-page horizontal swipe, clear of tab row
     sleep 1
 }
 
+# The selected flag lives on the Tab CONTAINER node (no text); the label
+# is a child Text node that always reports selected=false. A tab counts
+# as selected when the selected container's bounds contain the label's
+# center point.
+tab_is_selected() { # LABEL
+    e2e_dump | E2E_TARGET="$1" python3 -c '
+import os, re, sys
+xml = sys.stdin.read()
+target = os.environ["E2E_TARGET"]
+nodes = [n.group(0) for n in re.finditer(r"<node [^>]*>", xml)]
+def bounds(tag):
+    m = re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", tag)
+    return tuple(map(int, m.groups())) if m else None
+label = None
+for tag in nodes:
+    tm = re.search(r"text=\"([^\"]*)\"", tag)
+    if tm and tm.group(1) == target:
+        label = bounds(tag)
+        break
+if label is None:
+    sys.exit(1)
+cx, cy = (label[0] + label[2]) // 2, (label[1] + label[3]) // 2
+for tag in nodes:
+    if "selected=\"true\"" not in tag:
+        continue
+    b = bounds(tag)
+    if b and b[0] <= cx <= b[2] and b[1] <= cy <= b[3]:
+        sys.exit(0)
+sys.exit(1)
+'
+}
+
 expect_tab() { # LABEL CONTENT_SUBSTRING
     e2e_wait_text "$2" 15
-    [ "$(e2e_node_attr "$1" selected)" = "true" ] || {
+    tab_is_selected "$1" || {
         echo "e2e: tab '$1' is not selected after the swipe" >&2
         return 1
     }
 }
 
+# Fresh AVDs show the POST_NOTIFICATIONS system prompt over the UI.
+adb_e shell pm grant "$E2E_PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
 e2e_launch "$E2E_PKG"
 e2e_wait_text "Upcoming" 30
-[ "$(e2e_node_attr Upcoming selected)" = "true" ]
+tab_is_selected "Upcoming"
 
 swipe_pages next
 expect_tab "Recurring" "No recurring reminders"
@@ -53,5 +87,5 @@ e2e_screenshot "swipe-01-upcoming-again"
 # Tapping a tab still lands on the tapped page.
 e2e_tap_text "Past"
 e2e_wait_text "Done in the last" 15
-[ "$(e2e_node_attr Past selected)" = "true" ]
+tab_is_selected "Past"
 e2e_screenshot "swipe-05-tap-past"
