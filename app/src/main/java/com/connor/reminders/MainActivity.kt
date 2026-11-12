@@ -3,13 +3,17 @@ package com.connor.reminders
 import android.Manifest
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.Geocoder
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -71,6 +75,32 @@ class MainActivity : ComponentActivity() {
     private var online by mutableStateOf(true)
     private val scope = CoroutineScope(Dispatchers.Main)
 
+    /** Plain-words location permission state, recomputed on every reload
+     *  (which onResume always triggers), so the Places tab can never show
+     *  a stale grant state. */
+    private var locationStatusText by mutableStateOf("")
+
+    /** True while the "background location needs Settings" explanation
+     *  dialog is up (step 2 of the grant flow). */
+    private var showBackgroundHelp by mutableStateOf(false)
+
+    /** Step 1 of the location grant flow: FOREGROUND permissions only.
+     *  Background must never ride along in this request (see
+     *  onGrantLocation). The callback refreshes the visible status and,
+     *  when foreground was just granted and background is still missing,
+     *  continues straight to step 2's explanation. */
+    private val foregroundLocationLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { _ ->
+        refreshLocationState()
+        if (GeofenceManager.hasLocationPermission(this) &&
+            !GeofenceManager.hasBackgroundPermission(this)
+        ) {
+            showBackgroundHelp = true
+        }
+        scope.launch(Dispatchers.IO) { GeofenceManager.sync(this@MainActivity) }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Notifier.ensureChannel(this)
@@ -80,6 +110,7 @@ class MainActivity : ComponentActivity() {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         }
         PushRegistrar.register(this)
+        refreshLocationState()
         appState = LocalStore.cache(this)
         scope.launch(Dispatchers.IO) {
             PushRegistrar.shipSavedEndpoint(this@MainActivity)
@@ -95,6 +126,14 @@ class MainActivity : ComponentActivity() {
                     onReload = { reload() },
                     run = { block -> runSync(block) },
                     requestLocationPermission = { requestLocationPermissions() },
+                    locationStatusText = locationStatusText,
+                    onGrantLocation = { onGrantLocation() },
+                    showBackgroundHelp = showBackgroundHelp,
+                    onDismissBackgroundHelp = { showBackgroundHelp = false },
+                    onOpenSettingsFromHelp = {
+                        showBackgroundHelp = false
+                        openAppSettings()
+                    },
                 )
             }
         }
@@ -112,6 +151,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun reload() {
+        refreshLocationState()
         appState = LocalStore.cache(this)
         queueCount = LocalStore.queue(this).size
         val hasDistributor = UnifiedPush.getDistributors(this).isNotEmpty()
@@ -132,10 +172,84 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun refreshLocationState() {
+        val fg = GeofenceManager.hasLocationPermission(this)
+        val bg = GeofenceManager.hasBackgroundPermission(this)
+        locationStatusText = when {
+            fg && bg ->
+                "Location: allowed all the time. Location reminders are on."
+            fg ->
+                "Location: while in use only. Background location is still needed, " +
+                    "so crossings can fire while the app is closed."
+            else ->
+                "Location: not granted. Location reminders will not fire."
+        }
+    }
+
+    /** The Places tab Grant button. Every tap MUST produce a visible
+     *  result: a system permission prompt, the background explanation
+     *  dialog, or the system settings screen. A silent no-op is the v3
+     *  bug this replaces.
+     *
+     *  Why two steps (Android's model, API 30+): foreground location is
+     *  granted from a prompt, but ACCESS_BACKGROUND_LOCATION can never
+     *  be granted by a prompt, and bundling it into the foreground
+     *  request makes the permission controller abort the WHOLE request
+     *  with no dialog at all. The v3 code bundled them, so the grant
+     *  activity opened and instantly closed, and the tap
+     *  looked dead (logcat: GrantPermissionsViewModel, "background
+     *  permissions must be requested alone after foreground permissions
+     *  are already granted"). Background therefore goes through a short
+     *  explanation plus the app's system settings screen, the only
+     *  route the platform allows; onResume/reload re-checks the state
+     *  when Connor returns. */
+    fun onGrantLocation() {
+        val fg = GeofenceManager.hasLocationPermission(this)
+        val bg = GeofenceManager.hasBackgroundPermission(this)
+        when {
+            fg && bg -> refreshLocationState() // button hides in this state; stay truthful
+            !fg -> {
+                val prefs = getPreferences(MODE_PRIVATE)
+                val askedBefore = prefs.getBoolean(PREF_LOCATION_ASKED, false)
+                if (askedBefore &&
+                    !ActivityCompat.shouldShowRequestPermissionRationale(
+                        this, Manifest.permission.ACCESS_FINE_LOCATION,
+                    )
+                ) {
+                    // Permanently denied ("don't ask again"): a prompt
+                    // would be auto-denied with no UI, so go to settings.
+                    openAppSettings()
+                } else {
+                    prefs.edit().putBoolean(PREF_LOCATION_ASKED, true).apply()
+                    foregroundLocationLauncher.launch(
+                        arrayOf(
+                            Manifest.permission.ACCESS_FINE_LOCATION,
+                            Manifest.permission.ACCESS_COARSE_LOCATION,
+                        ),
+                    )
+                }
+            }
+            else -> showBackgroundHelp = true // foreground granted; background is a settings change
+        }
+    }
+
+    private fun openAppSettings() {
+        startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.fromParts("package", packageName, null)
+            },
+        )
+    }
+
+    /** Foreground-only request for callers that need just a one-off fix
+     *  (the place form's "Use current location"). Routes through the
+     *  same grant flow; it must never request background directly. */
     fun requestLocationPermissions() {
-        val perms = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION)
-        if (Build.VERSION.SDK_INT >= 29) perms += Manifest.permission.ACCESS_BACKGROUND_LOCATION
-        ActivityCompat.requestPermissions(this, perms.toTypedArray(), 2)
+        if (!GeofenceManager.hasLocationPermission(this)) onGrantLocation()
+    }
+
+    private companion object {
+        const val PREF_LOCATION_ASKED = "location_foreground_asked"
     }
 }
 
@@ -151,6 +265,11 @@ fun RemindersApp(
     onReload: () -> Unit,
     run: (suspend () -> Unit) -> Unit,
     requestLocationPermission: () -> Unit,
+    locationStatusText: String,
+    onGrantLocation: () -> Unit,
+    showBackgroundHelp: Boolean,
+    onDismissBackgroundHelp: () -> Unit,
+    onOpenSettingsFromHelp: () -> Unit,
 ) {
     val ctx = LocalContext.current
     val pagerState = rememberPagerState(pageCount = { 4 })
@@ -214,7 +333,8 @@ fun RemindersApp(
                     state,
                     hasPermission = GeofenceManager.hasLocationPermission(ctx),
                     hasBackground = GeofenceManager.hasBackgroundPermission(ctx),
-                    onGrant = requestLocationPermission,
+                    locationStatusText = locationStatusText,
+                    onGrant = onGrantLocation,
                     onAdd = { placeFormOpen = true },
                     onEdit = { editPlace = it },
                     onDelete = { place ->
@@ -322,6 +442,32 @@ fun RemindersApp(
             confirmButton = { TextButton(onClick = { placeBlockers = null }) { Text("OK") } },
         )
     }
+
+    // Step 2 of the location grant flow: background location cannot be
+    // granted from a prompt, so explain where it lives and hand off to
+    // the app's system settings screen. Returning to the app re-checks
+    // the state (onResume -> reload).
+    if (showBackgroundHelp) {
+        AlertDialog(
+            onDismissRequest = onDismissBackgroundHelp,
+            title = { Text("Background location needed") },
+            text = {
+                Text(
+                    "Location reminders fire when you arrive at or leave a place, " +
+                        "even while this app is closed. Android allows that only when " +
+                        "location is set to \"Allow all the time\", and that choice " +
+                        "exists only in system settings, never in a prompt here. " +
+                        "In Settings: Permissions, then Location, then \"Allow all the time\".",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = onOpenSettingsFromHelp) { Text("Open settings") }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissBackgroundHelp) { Text("Not now") }
+            },
+        )
+    }
 }
 
 @Composable
@@ -419,12 +565,20 @@ fun PlacesTab(
     state: AppState,
     hasPermission: Boolean,
     hasBackground: Boolean,
+    locationStatusText: String,
     onGrant: () -> Unit,
     onAdd: () -> Unit,
     onEdit: (Place) -> Unit,
     onDelete: (Place) -> Unit,
 ) {
     Column {
+        // The current permission state is ALWAYS shown in plain words,
+        // granted or not, so this tab can never look dead: the status
+        // line states exactly which leg is missing, and the Grant
+        // button below always opens a prompt, an explanation, or the
+        // system settings screen.
+        Text(locationStatusText, style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.height(4.dp))
         if (!hasPermission || !hasBackground) {
             Text(
                 "Location reminders need location access, including background (\"Allow all the time\"), so crossings fire while the app is closed.",
