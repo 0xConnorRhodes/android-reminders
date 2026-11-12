@@ -17,8 +17,6 @@ object RemindersKeys {
 /** A verified reminder push, parsed from the signed payload. */
 data class VerifiedPush(
     val messageId: String,
-    val issuedAtMs: Long,
-    val expiresAtMs: Long,
     val deviceId: String,
     val reminderId: String,
     val title: String,
@@ -40,7 +38,6 @@ data class VerifiedPush(
 sealed class PushReject(val reason: String) : Exception(reason) {
     class Malformed(msg: String) : PushReject("malformed: $msg")
     class BadSignature : PushReject("bad signature")
-    class Expired : PushReject("expired")
     class WrongDevice : PushReject("wrong device")
     class Replay : PushReject("replay")
 }
@@ -50,13 +47,14 @@ object SignedPush {
      * Parse and verify a push body {"signed": "<payload json>", "sig":
      * "<base64 ed25519>"}. The signature covers the exact UTF-8 bytes
      * of the `signed` string, so no canonicalization is needed here.
-     * Checks, in order: signature, kind, message id, expiry, target
-     * device, single use. [publicKeyB64] is injectable for tests;
-     * production uses [RemindersKeys]. Throws [PushReject] on refusal.
+     * Checks, in order: signature, kind, message id, target device,
+     * single use. Reminder pushes have no expiration, so a push that
+     * arrives late is still acted on. [publicKeyB64] is injectable for
+     * tests; production uses [RemindersKeys]. Throws [PushReject] on
+     * refusal.
      */
     fun parse(
         raw: String,
-        nowMs: Long,
         expectedDeviceId: String,
         isUsed: (String) -> Boolean,
         publicKeyB64: String = RemindersKeys.SIGNING_PUBLIC_KEY_B64,
@@ -92,9 +90,6 @@ object SignedPush {
         }
         val id = payload.optString("id", "")
         if (id.isBlank()) throw PushReject.Malformed("missing message id")
-        val exp = payload.optLong("exp", 0)
-        if (exp <= 0) throw PushReject.Malformed("missing expiry")
-        if (nowMs > exp) throw PushReject.Expired()
         val device = payload.optString("device", "")
         if (device.isNotBlank() && device != expectedDeviceId) throw PushReject.WrongDevice()
         if (isUsed(id)) throw PushReject.Replay()
@@ -109,8 +104,6 @@ object SignedPush {
         }
         return VerifiedPush(
             messageId = id,
-            issuedAtMs = payload.optLong("iat", 0),
-            expiresAtMs = exp,
             deviceId = device,
             reminderId = reminderId,
             title = title,

@@ -64,10 +64,9 @@ class Ed25519Test {
 object ReminderTestVectors {
     const val PUBLIC_KEY_B64 = "IVL40Zt5HSRFMkLhXy6rbLfP+ntqXtMAl5YOBpiB2xI="
     const val PAYLOAD =
-        "{\"device\":\"test-device\",\"exp\":1760086400000,\"iat\":1760000000000," +
-            "\"id\":\"test-message-1\",\"kind\":\"reminder\",\"reminder\":{\"body\":\"now\"," +
-            "\"fire_at\":\"2026-11-12T15:00:00+00:00\",\"id\":\"test-reminder-1\"," +
-            "\"title\":\"Take Tylenol\"},\"v\":1}"
+        "{\"device\":\"test-device\",\"id\":\"test-message-1\",\"kind\":\"reminder\"," +
+            "\"reminder\":{\"body\":\"now\",\"fire_at\":\"2026-11-12T15:00:00+00:00\"," +
+            "\"id\":\"test-reminder-1\",\"title\":\"Take Tylenol\"},\"v\":1}"
     const val SIGNATURE =
-        "giZTjk6fjRQcGMIJxGE4ZGbtY/BUOYof7U6VTUM+kbfSJYr+jnSFmDle29fdmvQ0Dru9F+eH1hzivqVmFGMfAg=="
+        "t0lc1LWP61T59ODKE4u4lCr7zOkvlYscaXzaFmC4HqTbzhZ5hgSg7HR8NKKq1tp9npnvzmGblrm2pwmwCSWEAQ=="
 }

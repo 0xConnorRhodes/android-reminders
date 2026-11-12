@@ -30,10 +30,11 @@ class RemindersPushService : PushService() {
         val raw = runCatching { String(message.content) }.getOrDefault("")
         val now = System.currentTimeMillis()
         val deviceId = LocalStore.deviceId(applicationContext)
-        // Launcher-grade gate: signature, kind, expiry, target device,
-        // single use. Any refusal is silent (a log line, nothing else).
+        // Signed-push gate: signature, kind, target device, single use.
+        // Reminder pushes do not expire. Any refusal is silent (a log
+        // line, nothing else).
         val verified = try {
-            SignedPush.parse(raw, now, deviceId, isUsed = {
+            SignedPush.parse(raw, deviceId, isUsed = {
                 LocalStore.isUsedMessage(applicationContext, it)
             })
         } catch (e: PushReject) {
@@ -52,10 +53,6 @@ class RemindersPushService : PushService() {
             firedAtMs = now,
         )
         SyncEngine.upsertReminder(applicationContext, item)
-        // The reminder itself never expires in the state model; the
-        // expiry above bounds only how long a captured push stays
-        // usable. The state sync below still surfaces fired reminders
-        // whose push arrived too late to act on.
         var reportStatus = "notified"
         var reportReason = ""
         try {

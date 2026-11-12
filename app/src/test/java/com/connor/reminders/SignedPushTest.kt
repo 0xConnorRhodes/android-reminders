@@ -8,14 +8,12 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * The full push gate: signature, kind, expiry, target device, single
- * use. Uses the shared backend vectors (payload iat 1760000000000, exp
- * 1760086400000) and the matching test public key.
+ * The full push gate: signature, kind, target device, single use.
+ * Reminder pushes have no expiration. Uses the shared backend vectors
+ * and the matching test public key.
  */
 @RunWith(RobolectricTestRunner::class)
 class SignedPushTest {
-    private val nowInWindow = 1760000100000L
-
     private fun raw(
         payload: String = ReminderTestVectors.PAYLOAD,
         sig: String = ReminderTestVectors.SIGNATURE,
@@ -23,11 +21,10 @@ class SignedPushTest {
 
     private fun parse(
         rawBody: String,
-        now: Long = nowInWindow,
         device: String = "test-device",
         used: Set<String> = emptySet(),
     ) = SignedPush.parse(
-        rawBody, now, device, isUsed = { it in used },
+        rawBody, device, isUsed = { it in used },
         publicKeyB64 = ReminderTestVectors.PUBLIC_KEY_B64,
     )
 
@@ -35,22 +32,12 @@ class SignedPushTest {
     fun validPushParses() {
         val push = parse(raw())
         assertEquals("test-message-1", push.messageId)
-        assertEquals(1760086400000L, push.expiresAtMs)
         assertEquals("test-reminder-1", push.reminderId)
         assertEquals("Take Tylenol", push.title)
-        val item = push.toReminder(nowInWindow)
+        val receivedAt = 1760000100000L
+        val item = push.toReminder(receivedAt)
         assertEquals("fired", item.status)
-        assertEquals(nowInWindow, item.firedAtMs)
-    }
-
-    @Test
-    fun expiredIsRefused() {
-        try {
-            parse(raw(), now = 1760086400001L)
-            fail("expected Expired")
-        } catch (e: PushReject.Expired) {
-            assertEquals("expired", e.reason)
-        }
+        assertEquals(receivedAt, item.firedAtMs)
     }
 
     @Test
@@ -75,7 +62,7 @@ class SignedPushTest {
 
     @Test
     fun badSignatureIsRefused() {
-        val tampered = ReminderTestVectors.SIGNATURE.replaceFirst("g", "h")
+        val tampered = "u" + ReminderTestVectors.SIGNATURE.substring(1)
         try {
             parse(raw(sig = tampered))
             fail("expected BadSignature")
@@ -107,7 +94,7 @@ class SignedPushTest {
         val launchSig =
             "uckh6/Oq6Aj1lpCQirbd0kEWPr6Io0MpPwEAC6SueDrvg7r2fHgnlYFeMsoNnAqmuWMTI/SY34nZeYWNc4g4Dg=="
         try {
-            parse(raw(launchPayload, launchSig), now = 1760000100000L)
+            parse(raw(launchPayload, launchSig))
             fail("expected Malformed")
         } catch (e: PushReject.Malformed) {
             assertEquals("malformed: not a reminder payload", e.reason)
