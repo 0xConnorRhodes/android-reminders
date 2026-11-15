@@ -5,8 +5,8 @@
 # cycles (insets are consumed declaratively; nothing may accumulate or
 # vanish per configuration change).
 #
-# MUST run on the fold AVD (a plain AVD has no posture sensor):
-#   scripts/bin/android-e2e reminders fold-insets --avd forge-test-reminders-fold
+# MUST run on a fold AVD (a plain AVD has no posture sensor):
+#   scripts/bin/android-e2e reminders fold-insets --device-class fold
 . "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
 
 posture() { # 0 = folded (CLOSED), 2 = unfolded (OPENED)
