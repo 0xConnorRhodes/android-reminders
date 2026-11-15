@@ -4,6 +4,8 @@
 # placeholder. The screenshot is the evidence — read it (rung 4).
 . "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
 
+# pre-grant: the notification dialog covers the screen on a pristine AVD
+adb_e shell pm grant "$E2E_PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
 e2e_launch "$E2E_PKG"
 e2e_wait_text "Reminders" 30
 
