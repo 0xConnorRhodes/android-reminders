@@ -13,3 +13,6 @@ e2e_assert_text "Past"
 e2e_assert_text "Places"
 e2e_assert_text "New reminder"
 e2e_screenshot "reminders-smoke"
+# Status bar icons must contrast with the app's background (the white-on-
+# white v3 bug: edge-to-edge + no bar appearance = white icons, invisible).
+e2e_assert_status_bar_legible "$E2E_OUT/reminders-smoke.png"

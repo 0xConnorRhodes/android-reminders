@@ -5,6 +5,7 @@ import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.location.Geocoder
 import android.net.Uri
 import android.os.Build
@@ -12,7 +13,9 @@ import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -103,6 +106,29 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Status bar legibility on targetSdk 35: edge-to-edge is enforced,
+        // so this app's white background runs up under the status bar — and
+        // the platform light theme never sets windowLightStatusBar, so the
+        // system renders WHITE icons over that white background (v3 bug:
+        // the clock and battery were invisible in every posture). Post the
+        // bar appearance explicitly. The app's chrome is always light (the
+        // Compose MaterialTheme below never switches to a dark scheme), so
+        // pin SystemBarStyle.light = dark icons; SystemBarStyle.auto() would
+        // flip to white icons whenever the SYSTEM is in dark mode and
+        // recreate the bug. enableEdgeToEdge reapplies this on every
+        // recreation, so fold/unfold (which recreates the activity) cannot
+        // drop it; the insets themselves are consumed declaratively in
+        // RemindersApp (windowInsetsPadding), never hardcoded.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(
+                Color.TRANSPARENT,
+                Color.TRANSPARENT,
+            ),
+            navigationBarStyle = SystemBarStyle.light(
+                Color.TRANSPARENT,
+                Color.TRANSPARENT,
+            ),
+        )
         Notifier.ensureChannel(this)
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED

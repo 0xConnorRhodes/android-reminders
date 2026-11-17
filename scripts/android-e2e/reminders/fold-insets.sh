@@ -67,6 +67,10 @@ check_header() { # fold|unfold NAME
         unfolded_y="$y1"
     fi
     capture "$2"
+    # Status bar ICONS must stay legible in every posture and cycle — the
+    # bar appearance is posted per window, and a fold recreation that drops
+    # it renders white-on-white pixels while every dump assertion passes.
+    e2e_assert_status_bar_legible "$E2E_OUT/$2.png" "$1"
 }
 
 if [ -z "$(posture)" ]; then
