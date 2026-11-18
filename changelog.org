@@ -12,3 +12,10 @@ sat unread on the watch. Connor's current phone already had vibration
 enabled by hand, so this only matters to fresh installs and
 reinstalls (channel settings persist per install and are read once at
 creation; the channel id is unchanged).
+
+Also fixed the e2e scenarios that assumed an empty reminder list:
+swipe-tabs and views now run offline (airplane mode + pm clear) — the
+app pulls real server state on launch when online, so a networked AVD
+showed live reminders and the empty-state assertions held only by
+luck. Unit tests pass; all six e2e scenarios green (phone suite plus
+fold-insets in both postures).
