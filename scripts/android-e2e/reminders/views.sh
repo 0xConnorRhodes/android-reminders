@@ -3,12 +3,14 @@
 # with the repeat picker.
 . "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
 # pre-grant: the notification dialog covers the screen on a pristine AVD
-adb_e shell pm grant "$E2E_PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
 # Offline like swipe-tabs: online, the app shows real server reminders
 # and "No recurring reminders" holds only while Connor happens to have
 # no active series. Airplane mode (not `svc wifi disable` — eth0 stays
-# up on the emulator).
+# up on the emulator). Plus pm clear: earlier suite scenarios launch
+# the app online and cache real server state. Re-grant after.
 adb_e shell cmd connectivity airplane-mode enable >/dev/null 2>&1 || true
+adb_e shell pm clear "$E2E_PKG" >/dev/null 2>&1 || true
+adb_e shell pm grant "$E2E_PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
 e2e_launch "$E2E_PKG"
 e2e_wait_text "Upcoming" 30
 
