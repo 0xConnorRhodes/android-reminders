@@ -58,6 +58,14 @@ expect_tab() { # LABEL CONTENT_SUBSTRING
 
 # Fresh AVDs show the POST_NOTIFICATIONS system prompt over the UI.
 adb_e shell pm grant "$E2E_PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+# The app pulls REAL server state on launch when online (GET /reminders
+# works with just the shared token — no registration needed), so on a
+# networked AVD the Upcoming tab shows live reminders and the
+# empty-state assertions below never hold (found 2026-11-18: "Take
+# DayQuil" on the pristine AVD). Go offline: pristine AVD → empty cached
+# state → the empty-state texts render deterministically. `svc wifi
+# disable` is NOT enough — emulator eth0 stays up; airplane mode is.
+adb_e shell cmd connectivity airplane-mode enable >/dev/null 2>&1 || true
 e2e_launch "$E2E_PKG"
 e2e_wait_text "Upcoming" 30
 tab_is_selected "Upcoming"
@@ -89,3 +97,6 @@ e2e_tap_text "Past"
 e2e_wait_text "Done in the last" 15
 tab_is_selected "Past"
 e2e_screenshot "swipe-05-tap-past"
+
+# Restore networking for whatever scenario runs after this one.
+adb_e shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
