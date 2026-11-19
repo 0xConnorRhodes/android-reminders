@@ -20,6 +20,12 @@ object Notifier {
             manager.createNotificationChannel(
                 NotificationChannel(CHANNEL_ID, "Reminders", NotificationManager.IMPORTANCE_HIGH).apply {
                     description = "Reminder notifications"
+                    // Vibrate by default: without this a fresh install posts a
+                    // silent notification and Wear OS never buzzes the watch.
+                    // Only read at channel creation — existing installs keep
+                    // whatever the user set in system settings.
+                    enableVibration(true)
+                    setVibrationPattern(longArrayOf(0, 300, 200, 300))
                 }
             )
         }
