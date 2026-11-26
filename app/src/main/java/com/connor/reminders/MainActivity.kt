@@ -165,12 +165,18 @@ class MainActivity : ComponentActivity() {
         // RemindersApp (windowInsetsPadding), never hardcoded.
         val systemDark = (resources.configuration.uiMode and
             Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        val barStyle = if (systemDark) {
-            SystemBarStyle.dark(Color.TRANSPARENT, Color.TRANSPARENT)
+        // SystemBarStyle.dark takes a single scrim; .light takes scrim+darkScrim.
+        if (systemDark) {
+            enableEdgeToEdge(
+                statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+                navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            )
         } else {
-            SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+            enableEdgeToEdge(
+                statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+                navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+            )
         }
-        enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
         Notifier.ensureChannel(this)
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
