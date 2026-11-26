@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dark mode: dark platform parent so native dialogs (date/time pickers)
+     render dark, and light status/nav icons over the dark background.
+     MainActivity also switches the Compose scheme and bar appearance from
+     isSystemInDarkTheme() / the uiMode config, so a live system toggle
+     re-themes the running app. -->
+<resources>
+    <style name="Theme.Reminders" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

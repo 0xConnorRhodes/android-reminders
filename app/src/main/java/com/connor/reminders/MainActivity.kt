@@ -5,6 +5,7 @@ import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Color
 import android.location.Geocoder
 import android.net.Uri
@@ -17,6 +18,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -36,6 +38,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Surface
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -47,6 +52,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -57,6 +63,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import kotlinx.coroutines.CoroutineScope
@@ -70,6 +78,42 @@ import java.text.DateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+
+// Material 3 baseline purple schemes. Light and dark are both complete
+// schemes (background, surface, variants, outline, containers), so every
+// Material3 widget in this file picks its colors from the active scheme
+// and no screen keeps a hardcoded single-theme color.
+private val LightColors = lightColorScheme(
+    primary = androidx.compose.ui.graphics.Color(0xFF4F378B),
+    onPrimary = androidx.compose.ui.graphics.Color(0xFFFFFFFF),
+    primaryContainer = androidx.compose.ui.graphics.Color(0xFFEADDFF),
+    onPrimaryContainer = androidx.compose.ui.graphics.Color(0xFF21005D),
+    secondaryContainer = androidx.compose.ui.graphics.Color(0xFFE8DEF8),
+    onSecondaryContainer = androidx.compose.ui.graphics.Color(0xFF1D192B),
+    background = androidx.compose.ui.graphics.Color(0xFFFEF7FF),
+    onBackground = androidx.compose.ui.graphics.Color(0xFF1D1B20),
+    surface = androidx.compose.ui.graphics.Color(0xFFFEF7FF),
+    onSurface = androidx.compose.ui.graphics.Color(0xFF1D1B20),
+    surfaceVariant = androidx.compose.ui.graphics.Color(0xFFE7E0EC),
+    onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFF49454F),
+    outline = androidx.compose.ui.graphics.Color(0xFF79747E),
+)
+
+private val DarkColors = darkColorScheme(
+    primary = androidx.compose.ui.graphics.Color(0xFFD0BCFF),
+    onPrimary = androidx.compose.ui.graphics.Color(0xFF381E72),
+    primaryContainer = androidx.compose.ui.graphics.Color(0xFF4F378B),
+    onPrimaryContainer = androidx.compose.ui.graphics.Color(0xFFEADDFF),
+    secondaryContainer = androidx.compose.ui.graphics.Color(0xFF4A4458),
+    onSecondaryContainer = androidx.compose.ui.graphics.Color(0xFFE8DEF8),
+    background = androidx.compose.ui.graphics.Color(0xFF141218),
+    onBackground = androidx.compose.ui.graphics.Color(0xFFE6E0E9),
+    surface = androidx.compose.ui.graphics.Color(0xFF141218),
+    onSurface = androidx.compose.ui.graphics.Color(0xFFE6E0E9),
+    surfaceVariant = androidx.compose.ui.graphics.Color(0xFF49454F),
+    onSurfaceVariant = androidx.compose.ui.graphics.Color(0xFFCAC4D0),
+    outline = androidx.compose.ui.graphics.Color(0xFF938F99),
+)
 
 class MainActivity : ComponentActivity() {
     private var appState by mutableStateOf(AppState())
@@ -107,28 +151,26 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Status bar legibility on targetSdk 35: edge-to-edge is enforced,
-        // so this app's white background runs up under the status bar — and
-        // the platform light theme never sets windowLightStatusBar, so the
-        // system renders WHITE icons over that white background (v3 bug:
-        // the clock and battery were invisible in every posture). Post the
-        // bar appearance explicitly. The app's chrome is always light (the
-        // Compose MaterialTheme below never switches to a dark scheme), so
-        // pin SystemBarStyle.light = dark icons; SystemBarStyle.auto() would
-        // flip to white icons whenever the SYSTEM is in dark mode and
-        // recreate the bug. enableEdgeToEdge reapplies this on every
-        // recreation, so fold/unfold (which recreates the activity) cannot
-        // drop it; the insets themselves are consumed declaratively in
+        // so the app background runs up under the status bar. The bar
+        // appearance must follow the SAME signal as the Compose scheme
+        // below, the system dark setting: dark scheme -> SystemBarStyle.dark
+        // (light icons), light scheme -> SystemBarStyle.light (dark icons).
+        // Pinning .light was the v3 white-on-white fix when the app was
+        // light-only; now that the scheme switches, pinning would recreate
+        // the bug in dark mode. The activity has no configChanges entry, so
+        // a system mode flip recreates it and this runs again with the new
+        // mode; the SideEffect in setContent also reapplies it live.
+        // Fold/unfold recreates too, so the appearance cannot be dropped
+        // across posture changes; insets are consumed declaratively in
         // RemindersApp (windowInsetsPadding), never hardcoded.
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(
-                Color.TRANSPARENT,
-                Color.TRANSPARENT,
-            ),
-            navigationBarStyle = SystemBarStyle.light(
-                Color.TRANSPARENT,
-                Color.TRANSPARENT,
-            ),
-        )
+        val systemDark = (resources.configuration.uiMode and
+            Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val barStyle = if (systemDark) {
+            SystemBarStyle.dark(Color.TRANSPARENT, Color.TRANSPARENT)
+        } else {
+            SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        }
+        enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
         Notifier.ensureChannel(this)
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -146,7 +188,17 @@ class MainActivity : ComponentActivity() {
             withContext(Dispatchers.Main) { online = ok; reload() }
         }
         setContent {
-            MaterialTheme {
+            val darkTheme = isSystemInDarkTheme()
+            val view = LocalView.current
+            if (!view.isInEditMode) {
+                SideEffect {
+                    val controller = WindowCompat.getInsetsController(window, view)
+                    controller.isAppearanceLightStatusBars = !darkTheme
+                    controller.isAppearanceLightNavigationBars = !darkTheme
+                }
+            }
+            MaterialTheme(colorScheme = if (darkTheme) DarkColors else LightColors) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 RemindersApp(
                     state = appState, status = status, queueCount = queueCount, online = online,
                     onReload = { reload() },
@@ -161,6 +213,7 @@ class MainActivity : ComponentActivity() {
                         openAppSettings()
                     },
                 )
+                }
             }
         }
     }
