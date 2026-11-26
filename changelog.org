@@ -1,5 +1,32 @@
 #+title: reminders changelog
 
+* 2026-11-26 App follows the system light / dark mode
+<2026-11-26 Thu>
+
+The app now themes from the system setting. Compose uses a full
+Material 3 light scheme in light mode and a full dark scheme in dark
+mode (isSystemInDarkTheme), wrapped in a Surface on the scheme
+background, so Upcoming, Recurring, Past, Places and the create/edit,
+detail, snooze and place dialogs all take their colors from the active
+scheme. No screen keeps a hardcoded single-theme color. The platform
+theme gained a values-night variant (dark parent, so the native
+date/time pickers render dark too), and the status and navigation bar
+appearance switches with the same signal: SystemBarStyle.dark (light
+icons) in dark mode, SystemBarStyle.light (dark icons) in light mode,
+posted in onCreate from the uiMode config and reapplied live by a
+WindowCompat SideEffect. A system mode flip recreates the activity
+(no configChanges entry) and re-themes the running app, no restart.
+No behavior change to reminders, notifications, Done/Snooze,
+recurrence or location triggers.
+
+Verified by the new e2e scenario scripts/android-e2e/reminders/theme.sh:
+phone and fold AVDs, folded and unfolded, light and dark. Main list
+background pixels measured light (lum 250) and dark (lum 19), status
+bar contrast check passed on the main list and the create form in
+every pass, and a live dark-to-light toggle while running re-themed
+in place. Full phone suite green (fold-insets green on the fold AVD,
+where it belongs) and unit tests pass.
+
 * 2026-11-18 Reminder notifications vibrate on fresh installs
 <2026-11-18 Tue>
 
