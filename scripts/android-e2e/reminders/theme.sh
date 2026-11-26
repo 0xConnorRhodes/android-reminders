@@ -34,8 +34,14 @@ print(m.group(1) if m else "")' || true)
 }
 
 posture() { adb_e shell cmd device_state print-state 2>/dev/null | head -1 | tr -dc '0-9'; }
+foldable() { # phone AVDs also answer device_state (always folded), so a
+    # posture value alone is not proof: a fold AVD has 2+ displays.
+    local n
+    n=$(adb_e shell dumpsys SurfaceFlinger --display-id 2>/dev/null | grep -oE '[0-9]{10,}' | wc -l)
+    [ "$n" -ge 2 ]
+}
 set_posture() { # fold|unfold, no-op on non-fold AVDs
-    [ -n "$(posture)" ] || return 0
+    foldable || return 0
     local want=$1 target=0 waited=0
     [ "$want" = unfold ] && target=2
     if [ "$want" = fold ]; then adb_e emu fold >/dev/null 2>&1 || true; else adb_e emu unfold >/dev/null 2>&1 || true; fi
@@ -93,7 +99,7 @@ adb_e shell cmd connectivity airplane-mode enable >/dev/null 2>&1 || true
 adb_e shell pm clear "$PKG" >/dev/null 2>&1 || true
 adb_e shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
 
-if [ -n "$(posture)" ]; then
+if foldable; then
     set_posture fold
     theme_pass light light-folded
     theme_pass dark dark-folded
