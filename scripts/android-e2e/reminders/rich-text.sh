@@ -69,7 +69,9 @@ check_all() { # LABEL
     # The note scrolls in the detail view (content, not chrome): swipe
     # the dialog up to bring the last outcome block on screen.
     local w h; read -r w h <<< "$(e2e_disp_size)"
-    adb_e shell input swipe $((w / 2)) $((h * 65 / 100)) $((w / 2)) $((h * 35 / 100)) 300
+    adb_e shell input swipe $((w / 2)) $((h * 55 / 100)) $((w / 2)) $((h * 28 / 100)) 300
+    sleep 1
+    adb_e shell input swipe $((w / 2)) $((h * 55 / 100)) $((w / 2)) $((h * 28 / 100)) 300
     sleep 1
     e2e_wait_text "If it didn't:" 10
     e2e_screenshot "rich-detail-bottom-$label"
