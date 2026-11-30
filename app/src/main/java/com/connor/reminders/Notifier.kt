@@ -46,11 +46,15 @@ object Notifier {
      *  Done and Snooze 20 minutes. NO delete intent: swiping the
      *  notification away changes no state (the reminder stays active in
      *  the app until Done/Snooze is chosen). No age check either: a late
-     *  reminder always shows. */
+     *  reminder always shows.
+     *  Rich text: the notification shows ONLY the title (the concise
+     *  tagline). The note body, plain or markdown, never goes in the
+     *  notification; tapping opens the detail view, which renders it. */
     fun post(ctx: Context, reminder: Reminder) {
         ensureChannel(ctx)
         val open = Intent(ctx, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_ID, reminder.id)
         }
         val pending = PendingIntent.getActivity(
             ctx, reminder.id.hashCode(), open,
@@ -60,8 +64,6 @@ object Notifier {
         val notification = NotificationCompat.Builder(ctx, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle(reminder.title)
-            .setContentText(reminder.body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(reminder.body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)

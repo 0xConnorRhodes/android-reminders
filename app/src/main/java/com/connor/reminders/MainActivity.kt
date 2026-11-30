@@ -54,6 +54,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -64,6 +65,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.heightIn
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
@@ -131,6 +135,10 @@ class MainActivity : ComponentActivity() {
      *  dialog is up (step 2 of the grant flow). */
     private var showBackgroundHelp by mutableStateOf(false)
 
+    /** Reminder id carried by a tapped notification; RemindersApp opens
+     *  its detail (with the formatted note) as soon as it is in state. */
+    private var openReminderId by mutableStateOf<String?>(null)
+
     /** Step 1 of the location grant flow: FOREGROUND permissions only.
      *  Background must never ride along in this request (see
      *  onGrantLocation). The callback refreshes the visible status and,
@@ -177,6 +185,7 @@ class MainActivity : ComponentActivity() {
                 navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
             )
         }
+        openReminderId = intent?.getStringExtra(Notifier.EXTRA_ID)
         Notifier.ensureChannel(this)
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -212,6 +221,8 @@ class MainActivity : ComponentActivity() {
                     requestLocationPermission = { requestLocationPermissions() },
                     locationStatusText = locationStatusText,
                     onGrantLocation = { onGrantLocation() },
+                    openReminderId = openReminderId,
+                    onOpenReminderHandled = { openReminderId = null },
                     showBackgroundHelp = showBackgroundHelp,
                     onDismissBackgroundHelp = { showBackgroundHelp = false },
                     onOpenSettingsFromHelp = {
@@ -222,6 +233,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        openReminderId = intent.getStringExtra(Notifier.EXTRA_ID)
     }
 
     override fun onResume() {
@@ -352,6 +369,8 @@ fun RemindersApp(
     requestLocationPermission: () -> Unit,
     locationStatusText: String,
     onGrantLocation: () -> Unit,
+    openReminderId: String? = null,
+    onOpenReminderHandled: () -> Unit = {},
     showBackgroundHelp: Boolean,
     onDismissBackgroundHelp: () -> Unit,
     onOpenSettingsFromHelp: () -> Unit,
@@ -367,6 +386,15 @@ fun RemindersApp(
     var editPlace by remember { mutableStateOf<Place?>(null) }
     var placeFormOpen by remember { mutableStateOf(false) }
     var placeBlockers by remember { mutableStateOf<List<Reminder>?>(null) }
+
+    // A tapped notification carries a reminder id: open its detail
+    // directly (no extra tap to reach the formatted note).
+    LaunchedEffect(openReminderId, state) {
+        val id = openReminderId ?: return@LaunchedEffect
+        val target = state.reminders.firstOrNull { it.id == id } ?: return@LaunchedEffect
+        detail = target
+        onOpenReminderHandled()
+    }
 
     // Edge-to-edge is enforced on targetSdk 35, so the window draws behind
     // the status and navigation bars. Consume the REAL system-bar insets
@@ -606,7 +634,15 @@ fun ReminderRow(r: Reminder, placeName: String?, onItem: (Reminder) -> Unit) {
             else -> fmt(r.fireAtMs)
         }
         Text(sub, style = MaterialTheme.typography.bodySmall)
-        if (r.body.isNotBlank() && r.body != r.title) Text(r.body, style = MaterialTheme.typography.bodyMedium)
+        if (r.body.isNotBlank() && r.body != r.title) {
+            if (Markdown.isFormatted(r.body)) {
+                // Formatted note: small indicator + one-line preview only.
+                Text("Formatted note", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                Text(Markdown.preview(r.body), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            } else {
+                Text(r.body, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
     }
 }
 
@@ -711,8 +747,12 @@ fun ReminderDetail(
         onDismissRequest = onClose,
         title = { Text(reminder.title) },
         text = {
-            Column {
-                if (reminder.body.isNotBlank()) Text(reminder.body)
+            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                if (reminder.body.isNotBlank()) {
+                    if (Markdown.isFormatted(reminder.body)) MarkdownText(reminder.body)
+                    else Text(reminder.body)
+                    Spacer(Modifier.height(8.dp))
+                }
                 Text(
                     when {
                         reminder.triggerType == "location" ->
@@ -922,7 +962,12 @@ fun ReminderForm(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(title, { title = it }, label = { Text("Title") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(body, { body = it }, label = { Text("Details (optional)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(body, { body = it }, label = { Text("Note (markdown, optional)") }, modifier = Modifier.fillMaxWidth(), textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace), minLines = 4)
+                if (body.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text("Preview", style = MaterialTheme.typography.titleSmall)
+                    MarkdownText(body)
+                }
                 Spacer(Modifier.height(8.dp))
                 if (initial?.seriesId == null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1038,7 +1083,12 @@ fun SeriesForm(initial: Series, onClose: () -> Unit, onSave: (Series) -> Unit) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 OutlinedTextField(title, { title = it }, label = { Text("Title") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(body, { body = it }, label = { Text("Details (optional)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(body, { body = it }, label = { Text("Note (markdown, optional)") }, modifier = Modifier.fillMaxWidth(), textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace), minLines = 4)
+                if (body.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text("Preview", style = MaterialTheme.typography.titleSmall)
+                    MarkdownText(body)
+                }
                 Spacer(Modifier.height(6.dp))
                 RuleFields(rule, includeNone = false)
                 Text(
