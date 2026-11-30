@@ -26,8 +26,7 @@ class NotifierTest {
         )
         Notifier.post(ctx, r)
         val manager = ctx.getSystemService(NotificationManager::class.java)
-        val posted = shadowOf(manager).allNotifications.single { it.id == r.id.hashCode() }
-        val n: Notification = posted.notification
+        val n: Notification = shadowOf(manager).getNotification(r.id.hashCode())
         assertEquals(r.title, n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString())
         // The long note never goes in the notification: no text, no big text.
         assertNull(n.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString())
