@@ -80,9 +80,18 @@ check_all() { # LABEL
     e2e_assert_status_bar_legible "$E2E_OUT/rich-detail-$label.png"
     # (b) Edit: monospace markdown field + live rendered preview below.
     e2e_tap_text "Edit"
-    e2e_wait_text "Preview" 15
+    e2e_wait_text "Note (markdown, optional)" 15
+    # The markdown field holds the whole note; Preview sits below it in
+    # the form's scroll view.
+    local w2 h2; read -r w2 h2 <<< "$(e2e_disp_size)"
+    for i in 1 2 3 4; do
+        if e2e_text_on_screen "Preview"; then break; fi
+        adb_e shell input swipe $((w2 / 2)) $((h2 * 70 / 100)) $((w2 / 2)) $((h2 * 35 / 100)) 300
+        sleep 1
+    done
+    e2e_wait_text "Preview" 10
     e2e_assert_text "Note (markdown, optional)"
-    e2e_assert_text "If it worked:"
+    e2e_assert_text "The filter cycle should be finished"
     e2e_screenshot "rich-edit-$label"
     e2e_assert_status_bar_legible "$E2E_OUT/rich-edit-$label.png"
     e2e_tap_text "Cancel"
