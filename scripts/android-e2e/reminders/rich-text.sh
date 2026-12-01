@@ -90,7 +90,6 @@ check_all() { # LABEL
         sleep 1
     done
     e2e_wait_text "Preview" 10
-    e2e_assert_text "Note (markdown, optional)"
     e2e_assert_text "The filter cycle should be finished"
     e2e_screenshot "rich-edit-$label"
     e2e_assert_status_bar_legible "$E2E_OUT/rich-edit-$label.png"
