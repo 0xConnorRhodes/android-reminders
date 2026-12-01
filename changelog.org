@@ -1,5 +1,40 @@
 #+title: reminders changelog
 
+* 2026-11-30 Rich text (markdown) reminder notes
+<2026-11-30 Mon>
+
+A reminder's note is now markdown. The notification shows only the
+title (the concise tagline) with the Done and Snooze 20m actions; the
+long note never goes in the notification, and tapping it opens the
+reminder detail with the note rendered: paragraphs, bold, numbered
+and bulleted lists, and a heading level or two. The detail keeps the
+title, the Fires line, Mark as Done, Snooze, Edit and Delete, and a
+long note scrolls inside the detail. The edit view is one direction:
+a monospace markdown field with a live rendered preview below it and
+Save / Cancel, no formatting toolbar. In Upcoming, a reminder with a
+formatted note shows a small "Formatted note" indicator and a
+one-line preview; a simple reminder with no note looks exactly as
+before on every surface. Plain bodies without markdown render as
+before. The /reminders API stores and returns the markdown body
+unchanged (create no longer strips it). Done stays the only closing
+outcome, Snooze stays 20 minutes, and one trigger per reminder
+(time XOR location) is unchanged.
+
+Verified by unit tests (Markdown parser on the rich-text sample
+body, a Robolectric test asserting the posted notification carries
+only the title plus Done / Snooze 20m and an open intent carrying the
+reminder id), an API test asserting the sample markdown body
+round-trips byte for byte through create, upcoming and state, and
+the new e2e scenario scripts/android-e2e/reminders/rich-text.sh:
+seeded offline through the app's SharedPreferences cache, folded and
+unfolded (wm override), screenshots read in both postures showing
+the Upcoming indicator and one-line preview beside a plain simple
+reminder, the detail with the numbered list, bold numbers and the
+two outcome blocks visually separate, and the edit view's markdown
+field with rendered preview; status bar contrast passed on every
+screenshot. The existing phone suite (smoke, views, theme,
+swipe-tabs, icon) stays green.
+
 * 2026-11-26 App follows the system light / dark mode
 <2026-11-26 Thu>
 
