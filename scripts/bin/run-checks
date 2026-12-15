@@ -1,0 +1,23 @@
+#!/bin/sh
+# Push gate for this repo: a thin pointer to the central public-repo
+# gate in the maintainer's home repo. The gate reads the live
+# forbidden-string and never-track lists for this repo plus the
+# global list from that checkout, so this file never changes when
+# the lists do. Fail closed: no home checkout, no push.
+#
+# Usage: scripts/bin/run-checks [-- <gate args>]
+#   no args     full-history audit (the release path)
+#   -- <args>   passed through to the central gate (the pre-push hook
+#               passes --stdin with the push ref lines on stdin)
+set -eu
+gate="$HOME/code/home/checks/check-public-gate"
+if [ ! -x "$gate" ]; then
+    echo "run-checks: central gate not found at $gate" >&2
+    echo "run-checks: failing closed; the push is refused" >&2
+    exit 1
+fi
+root=$(git rev-parse --show-toplevel)
+if [ $# -gt 0 ]; then
+    exec "$gate" --repo android-reminders --repo-dir "$root" --stdin
+fi
+exec "$gate" --repo android-reminders --repo-dir "$root"

@@ -1,25 +1,25 @@
-# Build outputs
+# Build output
 build/
-app/build/
 .gradle/
 captures/
 
-# Local config
+# Release machinery: the version file is stamped by the release
+# script in the build checkout, signing material never enters git.
+version.properties
 local.properties
-
-# IDE
-.idea/
-*.iml
-*.iws
-.vscode/
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Keystore (don't ship signing keys)
+signing/
 *.jks
 *.keystore
+*.apk
 
-# Version (bumped by scripts/bin/android-release)
-version.properties
+# Learnings live in the maintainer's home repo, never here.
+learnings/
+
+# Local environment
+.env
+.env.*
+
+# IDE / OS
+.idea/
+*.iml
+.DS_Store

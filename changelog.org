@@ -1,5 +1,15 @@
 #+title: reminders changelog
 
+* 2026-12-15 Public repo; API configuration moves into Settings
+<2026-12-15 Tue>
+
+The app now lives in its own public repo, split out of the monorepo
+it was developed in. The API base URL and the API token are no
+longer baked into the build: both are entered once in the new
+Settings tab and stored only on the device. Until they are set,
+the app runs offline on its cached list, exactly as it does
+without a connection.
+
 * 2026-11-30 Rich text (markdown) reminder notes
 <2026-11-30 Mon>
 

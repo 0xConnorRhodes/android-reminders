@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reminders v3: horizontal swipe moves between the four tab pages and the
+# Reminders v3: horizontal swipe moves between the five tab pages and the
 # TabRow selection follows the swipe (the pager is the source of truth);
 # tapping a tab still works. Pages scroll vertically inside the pager.
 . "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
@@ -85,6 +85,13 @@ e2e_screenshot "swipe-03-past"
 swipe_pages next
 expect_tab "Places" "Add place"
 e2e_screenshot "swipe-04-places"
+
+swipe_pages next
+expect_tab "Settings" "API base URL"
+e2e_screenshot "swipe-06-settings"
+
+swipe_pages prev
+expect_tab "Places" "Add place"
 
 swipe_pages prev
 expect_tab "Past" "Done in the last"
