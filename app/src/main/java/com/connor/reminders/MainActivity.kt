@@ -187,6 +187,7 @@ class MainActivity : ComponentActivity() {
         }
         openReminderId = intent?.getStringExtra(Notifier.EXTRA_ID)
         Notifier.ensureChannel(this)
+        ApiClient.configure(this)
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
@@ -376,7 +377,7 @@ fun RemindersApp(
     onOpenSettingsFromHelp: () -> Unit,
 ) {
     val ctx = LocalContext.current
-    val pagerState = rememberPagerState(pageCount = { 4 })
+    val pagerState = rememberPagerState(pageCount = { 5 })
     val pagerScope = rememberCoroutineScope()
     var detail by remember { mutableStateOf<Reminder?>(null) }
     var snoozeFor by remember { mutableStateOf<Reminder?>(null) }
@@ -418,7 +419,7 @@ fun RemindersApp(
         if (queueCount > 0) Text("$queueCount change(s) queued", style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(8.dp))
         TabRow(selectedTabIndex = pagerState.currentPage) {
-            listOf("Upcoming", "Recurring", "Past", "Places").forEachIndexed { i, label ->
+            listOf("Upcoming", "Recurring", "Past", "Places", "Settings").forEachIndexed { i, label ->
                 Tab(
                     selected = pagerState.currentPage == i,
                     onClick = { pagerScope.launch { pagerState.animateScrollToPage(i) } },
@@ -442,6 +443,7 @@ fun RemindersApp(
                     onDelete = { s -> run { SyncEngine.deleteSeries(ctx, s) } },
                 )
                 2 -> PastTab(state, onItem = { detail = it })
+                4 -> SettingsTab()
                 else -> PlacesTab(
                     state,
                     hasPermission = GeofenceManager.hasLocationPermission(ctx),
@@ -1192,4 +1194,61 @@ fun PlaceForm(
         },
         dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } },
     )
+}
+
+/** Settings: the API configuration. The base URL and token are entered
+ *  once here and stored only on this device (LocalStore); the build
+ *  bakes neither. Until both are set, every request reports the
+ *  offline status and the app runs on its cached list. Saving applies
+ *  the values immediately and kicks a sync. */
+@Composable
+fun SettingsTab() {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var base by remember { mutableStateOf(LocalStore.apiBase(ctx) ?: "") }
+    var token by remember { mutableStateOf(LocalStore.apiToken(ctx) ?: "") }
+    var saved by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Text("API configuration", style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "The app syncs with a reminders API server. Enter its base URL " +
+                "and the API token; both are stored only on this device. " +
+                "Until they are set, the app works offline with the cached list.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = base,
+            onValueChange = { base = it; saved = false },
+            label = { Text("API base URL") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = token,
+            onValueChange = { token = it; saved = false },
+            label = { Text("API token") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(12.dp))
+        Button(
+            onClick = {
+                LocalStore.saveApiConfig(ctx, base, token)
+                ApiClient.configure(ctx)
+                saved = true
+                scope.launch(Dispatchers.IO) {
+                    SyncEngine.flush(ctx)
+                    SyncEngine.refresh(ctx)
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Save") }
+        if (saved) {
+            Spacer(Modifier.height(8.dp))
+            Text("Saved.", style = MaterialTheme.typography.bodySmall)
+        }
+    }
 }

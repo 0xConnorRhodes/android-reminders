@@ -13,14 +13,19 @@ import org.unifiedpush.android.connector.data.PushEndpoint
 import org.unifiedpush.android.connector.data.PushMessage
 
 /**
- * UnifiedPush wake via the ntfy distributor app (same pattern as the clock
- * app; see apps/android/learnings/unifiedpush-realtime-notifications.md).
- * No foreground service, no persistent notification.
+ * UnifiedPush wake via the ntfy distributor app (same pattern as the
+ * clock app). No foreground service, no persistent notification.
  */
 class RemindersPushService : PushService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    override fun onCreate() {
+        super.onCreate()
+        ApiClient.configure(applicationContext)
+    }
+
     override fun onNewEndpoint(endpoint: PushEndpoint, instance: String) {
+        ApiClient.configure(applicationContext)
         // Persist FIRST, before any network call (one-shot callback).
         LocalStore.saveEndpoint(applicationContext, endpoint.url)
         scope.launch { PushRegistrar.shipSavedEndpoint(applicationContext) }

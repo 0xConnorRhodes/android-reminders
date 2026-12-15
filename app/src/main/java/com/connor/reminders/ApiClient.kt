@@ -1,5 +1,6 @@
 package com.connor.reminders
 
+import android.content.Context
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -7,15 +8,32 @@ import java.net.URLEncoder
 
 /** Minimal blocking JSON client for the reminders API; background
  *  threads only. Returns (status, body); status 0 means the request
- *  never landed (offline). */
+ *  never landed (offline). The base URL and token come from the
+ *  on-device Settings (LocalStore), loaded by [configure]; nothing is
+ *  baked into the build, and while unconfigured every request reports
+ *  status 0, so the app runs on its cache exactly as it does offline. */
 object ApiClient {
+    @Volatile private var base: String? = null
+    @Volatile private var token: String? = null
+
+    /** Load the API configuration from the on-device settings. Entry
+     *  points call this before network use. */
+    fun configure(ctx: Context) {
+        base = LocalStore.apiBase(ctx)
+        token = LocalStore.apiToken(ctx)
+    }
+
+    fun isConfigured(): Boolean = base != null && token != null
+
     fun request(method: String, path: String, body: JSONObject?): Pair<Int, JSONObject?> {
-        val connection = URL(BuildConfig.API_BASE + path).openConnection() as HttpURLConnection
+        val b = base ?: return 0 to null
+        val t = token ?: return 0 to null
+        val connection = URL(b + path).openConnection() as HttpURLConnection
         try {
             connection.requestMethod = method
             connection.connectTimeout = 10_000
             connection.readTimeout = 15_000
-            connection.setRequestProperty("x-reminders-token", BuildConfig.REMINDERS_TOKEN)
+            connection.setRequestProperty("x-reminders-token", t)
             connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
             if (body != null) {
                 connection.doOutput = true

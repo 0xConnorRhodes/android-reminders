@@ -59,6 +59,19 @@ class LocalStoreTest {
     }
 
     @Test
+    fun apiConfigRoundTrip() {
+        LocalStore.saveApiConfig(ctx, " https://api.example.com/ ", " tok ")
+        assertEquals("https://api.example.com", LocalStore.apiBase(ctx))
+        assertEquals("tok", LocalStore.apiToken(ctx))
+        assertTrue(LocalStore.isConfigured(ctx))
+        // Blank values mean unconfigured: the app runs offline on cache.
+        LocalStore.saveApiConfig(ctx, "", "")
+        assertEquals(null, LocalStore.apiBase(ctx))
+        assertEquals(null, LocalStore.apiToken(ctx))
+        assertTrue(!LocalStore.isConfigured(ctx))
+    }
+
+    @Test
     fun insideStateIsTriState() {
         val placeId = "p-${System.nanoTime()}"
         assertEquals(null, LocalStore.inside(ctx, placeId))

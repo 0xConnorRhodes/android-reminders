@@ -214,6 +214,7 @@ object SyncEngine {
      *  an empty list on success, or null when offline (op stays queued is
      *  NOT used for place delete: deleting a place needs a live answer). */
     fun deletePlace(ctx: Context, place: Place): List<Reminder>? {
+        ApiClient.configure(ctx)
         val now = System.currentTimeMillis()
         val (code, resp) = ApiClient.request(
             "DELETE", "/reminders/places/${place.id}?edited_at_ms=$now", null,
@@ -239,6 +240,7 @@ object SyncEngine {
      *  409/404 drop the op (a newer edit already won). Create responses
      *  rewrite temp ids in the cache and in the remaining queue. */
     fun flush(ctx: Context) {
+        ApiClient.configure(ctx)
         var ops = LocalStore.queue(ctx)
         var i = 0
         var dirty = false
@@ -293,6 +295,7 @@ object SyncEngine {
     /** Pull the server state into the cache. Queued (unsynced) optimistic
      *  entries survive: temp-id entities are kept and reapplied on top. */
     fun refresh(ctx: Context): Boolean {
+        ApiClient.configure(ctx)
         reportTimezoneIfChanged(ctx)
         val (code, resp) = ApiClient.getState()
         if (code !in 200..299 || resp == null) return false
@@ -318,6 +321,7 @@ object SyncEngine {
     }
 
     fun reportTimezoneIfChanged(ctx: Context) {
+        ApiClient.configure(ctx)
         val tz = LocalStore.currentTimezone()
         if (LocalStore.reportedTimezone(ctx) == tz) return
         val endpoint = LocalStore.endpoint(ctx)

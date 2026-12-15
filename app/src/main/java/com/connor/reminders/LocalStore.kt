@@ -89,6 +89,28 @@ object LocalStore {
         prefs(ctx).edit().putString(KEY_TZ, tz).apply()
     }
 
+    // -- API configuration ------------------------------------------------------------
+    // Entered once in Settings; nothing about the server is baked into
+    // the build. Blank means unconfigured, and every request then
+    // reports the offline status (ApiClient), so the app runs on cache.
+    private const val KEY_API_BASE = "api_base"
+    private const val KEY_API_TOKEN = "api_token"
+
+    fun apiBase(ctx: Context): String? =
+        prefs(ctx).getString(KEY_API_BASE, null)?.trim()?.trimEnd('/')?.takeIf { it.isNotEmpty() }
+
+    fun apiToken(ctx: Context): String? =
+        prefs(ctx).getString(KEY_API_TOKEN, null)?.trim()?.takeIf { it.isNotEmpty() }
+
+    fun saveApiConfig(ctx: Context, base: String, token: String) {
+        prefs(ctx).edit()
+            .putString(KEY_API_BASE, base.trim())
+            .putString(KEY_API_TOKEN, token.trim())
+            .apply()
+    }
+
+    fun isConfigured(ctx: Context): Boolean = apiBase(ctx) != null && apiToken(ctx) != null
+
     // -- geofence inside state ------------------------------------------------------
     fun setInside(ctx: Context, placeId: String, inside: Boolean) {
         prefs(ctx).edit().putBoolean(KEY_INSIDE + placeId, inside).apply()

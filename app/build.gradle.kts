@@ -25,15 +25,6 @@ android {
         versionCode = (versionProps.getProperty("versionCode") ?: "1").toInt()
         versionName = versionProps.getProperty("versionName") ?: "1.0"
 
-        buildConfigField("String", "API_BASE", "\"https://api.example.com\"")
-        // Low-privilege token for /reminders/* registration, shared with
-        // the clock app (the API accepts it as x-reminders-token). No new
-        // secret was minted for this app.
-        buildConfigField(
-            "String",
-            "REMINDERS_TOKEN",
-            "test-secret-unavailable"
-        )
         buildConfigField(
             "String",
             "SOURCE_HASH",
