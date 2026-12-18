@@ -1,6 +1,6 @@
 #+title: reminders changelog
 
-* 2026-12-15 Public repo; API configuration moves into Settings
+* 2026-12-15 Public repo; API configuration moves into Settings (v11)
 <2026-12-15 Tue>
 
 The app now lives in its own public repo, split out of the monorepo
