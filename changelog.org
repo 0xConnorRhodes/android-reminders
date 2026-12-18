@@ -1,7 +1,6 @@
 #+title: reminders changelog
 
-* 2026-12-15 Public repo; API configuration moves into Settings (v11)
-<2026-12-15 Tue>
+* Public repo; API configuration moves into Settings (v11)
 
 The app now lives in its own public repo, split out of the monorepo
 it was developed in. The API base URL and the API token are no
@@ -10,8 +9,7 @@ Settings tab and stored only on the device. Until they are set,
 the app runs offline on its cached list, exactly as it does
 without a connection.
 
-* 2026-11-30 Rich text (markdown) reminder notes
-<2026-11-30 Mon>
+* Rich text (markdown) reminder notes
 
 A reminder's note is now markdown. The notification shows only the
 title (the concise tagline) with the Done and Snooze 20m actions; the
@@ -45,8 +43,7 @@ field with rendered preview; status bar contrast passed on every
 screenshot. The existing phone suite (smoke, views, theme,
 swipe-tabs, icon) stays green.
 
-* 2026-11-26 App follows the system light / dark mode
-<2026-11-26 Thu>
+* follows the system light / dark mode
 
 The app now themes from the system setting. Compose uses a full
 Material 3 light scheme in light mode and a full dark scheme in dark
@@ -72,8 +69,7 @@ every pass, and a live dark-to-light toggle while running re-themed
 in place. Full phone suite green (fold-insets green on the fold AVD,
 where it belongs) and unit tests pass.
 
-* 2026-11-18 Reminder notifications vibrate on fresh installs
-<2026-11-18 Tue>
+* Reminder notifications vibrate on fresh installs
 
 The reminders notification channel is now created with vibration
 enabled and a short double-buzz pattern (0, 300, 200, 300 ms). Before,
