@@ -1,6 +1,6 @@
 #+title: reminders changelog
 
-* Test connection button in Settings
+* Test connection button in Settings (v12)
 
 Settings gains a Test connection button under the API base URL and
 token fields. It sends a real authenticated request with the values
