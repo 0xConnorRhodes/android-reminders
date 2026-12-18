@@ -54,6 +54,10 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.material3:material3")
+    // @Preview annotation + preview-friendly code paths; the renderer
+    // itself (ComposeViewAdapter) is debug-only via ui-tooling.
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    debugImplementation("androidx.compose.ui:ui-tooling")
     // UnifiedPush connector, same version as the clock app (3.0.10).
     implementation("org.unifiedpush.android:connector:3.0.10")
     // Geofencing + fused location for phone-side location reminders.

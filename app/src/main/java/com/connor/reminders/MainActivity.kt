@@ -87,8 +87,9 @@ import java.util.Locale
 // Material 3 baseline purple schemes. Light and dark are both complete
 // schemes (background, surface, variants, outline, containers), so every
 // Material3 widget in this file picks its colors from the active scheme
-// and no screen keeps a hardcoded single-theme color.
-private val LightColors = lightColorScheme(
+// and no screen keeps a hardcoded single-theme color. Internal so the
+// preview renderings in Previews.kt theme identically to the app.
+internal val LightColors = lightColorScheme(
     primary = androidx.compose.ui.graphics.Color(0xFF4F378B),
     onPrimary = androidx.compose.ui.graphics.Color(0xFFFFFFFF),
     primaryContainer = androidx.compose.ui.graphics.Color(0xFFEADDFF),
@@ -104,7 +105,7 @@ private val LightColors = lightColorScheme(
     outline = androidx.compose.ui.graphics.Color(0xFF79747E),
 )
 
-private val DarkColors = darkColorScheme(
+internal val DarkColors = darkColorScheme(
     primary = androidx.compose.ui.graphics.Color(0xFFD0BCFF),
     onPrimary = androidx.compose.ui.graphics.Color(0xFF381E72),
     primaryContainer = androidx.compose.ui.graphics.Color(0xFF4F378B),

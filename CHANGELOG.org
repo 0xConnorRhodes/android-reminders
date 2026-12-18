@@ -1,5 +1,39 @@
 #+title: reminders changelog
 
+* Compose previews cover every screen, row, and dialog
+
+Every main surface now has Compose @Preview coverage: the five tabs
+(empty and populated states), the reminder row in all its states
+(pending, overdue fired, done, arrive/leave location with and without
+a place name, formatted note, long text), the detail dialog (pending
+with a markdown note, done with Reopen), the create/edit reminder form
+(time and place triggers), the series editor, the snooze dialog, the
+markdown renderer, and the whole app screen including the offline +
+queued header. Two multi-preview annotations carry the posture matrix:
+folded (393x851dp) and unfolded (692x717dp) window sizes matching the
+e2e postures, dark theme, and 200 percent font scale. Sample data is
+fake and self-contained - no network, no ViewModel, no stored state in
+any preview.
+
+The build gains androidx.compose.ui:ui-tooling-preview
+(implementation) and ui-tooling (debugImplementation) so previews
+render host-side through the layoutlib renderer (scripts/bin/
+android-preview). Nothing user-facing changes: ui-tooling ships only
+in debug builds, and the only app-source edits are visibility widening
+on the two Material color schemes (private to internal) so previews
+theme exactly like the activity does.
+
+Verified by unit tests staying green, all 47 preview variants
+rendering through android-preview with component trees produced, each
+PNG read and checked against its intended state (dark previews are
+dark, the font-scale variant lays out without overlap, the empty
+forms show a disabled Save, the sample series shows its Tue/Fri
+chips selected), and the debug APK building. The e2e suite was not
+run: split-repo checkouts carry the scenarios but no runner (the
+android-e2e entry point only resolves apps inside the old monorepo),
+and inventing a throwaway runner for a tooling-only change was not
+worth it.
+
 * Test connection button in Settings (v12)
 
 Settings gains a Test connection button under the API base URL and
