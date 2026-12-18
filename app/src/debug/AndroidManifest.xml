@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only. Cleartext is allowed so the Settings test
+     connection button (and sync) can be exercised against a local
+     stub API serving plain HTTP on the emulator host loopback
+     (10.0.2.2). Release builds keep the platform default, cleartext
+     off: the configured server is reached over HTTPS. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:usesCleartextTraffic="true" />
+</manifest>

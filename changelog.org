@@ -1,5 +1,13 @@
 #+title: reminders changelog
 
+* Test connection button in Settings
+
+Settings gains a Test connection button under the API base URL and
+token fields. It sends a real authenticated request with the values
+as typed, before saving, and shows the raw result: the HTTP status
+and body, or the raw exception. A pasted value can now be verified
+in place instead of by saving and watching whether sync works.
+
 * Public repo; API configuration moves into Settings (v11)
 
 The app now lives in its own public repo, split out of the monorepo

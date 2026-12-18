@@ -37,6 +37,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
@@ -1200,7 +1201,8 @@ fun PlaceForm(
  *  once here and stored only on this device (LocalStore); the build
  *  bakes neither. Until both are set, every request reports the
  *  offline status and the app runs on its cached list. Saving applies
- *  the values immediately and kicks a sync. */
+ *  the values immediately and kicks a sync. Test connection probes
+ *  the values as typed, before saving, and shows the raw result. */
 @Composable
 fun SettingsTab() {
     val ctx = LocalContext.current
@@ -1208,19 +1210,22 @@ fun SettingsTab() {
     var base by remember { mutableStateOf(LocalStore.apiBase(ctx) ?: "") }
     var token by remember { mutableStateOf(LocalStore.apiToken(ctx) ?: "") }
     var saved by remember { mutableStateOf(false) }
+    var testing by remember { mutableStateOf(false) }
+    var testResult by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text("API configuration", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
         Text(
             "The app syncs with a reminders API server. Enter its base URL " +
                 "and the API token; both are stored only on this device. " +
-                "Until they are set, the app works offline with the cached list.",
+                "Until they are set, the app works offline with the cached list. " +
+                "Test connection checks the values as typed, before saving.",
             style = MaterialTheme.typography.bodySmall,
         )
         Spacer(Modifier.height(12.dp))
         OutlinedTextField(
             value = base,
-            onValueChange = { base = it; saved = false },
+            onValueChange = { base = it; saved = false; testResult = null },
             label = { Text("API base URL") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
@@ -1228,7 +1233,7 @@ fun SettingsTab() {
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = token,
-            onValueChange = { token = it; saved = false },
+            onValueChange = { token = it; saved = false; testResult = null },
             label = { Text("API token") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
@@ -1249,6 +1254,29 @@ fun SettingsTab() {
         if (saved) {
             Spacer(Modifier.height(8.dp))
             Text("Saved.", style = MaterialTheme.typography.bodySmall)
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = {
+                testing = true
+                testResult = null
+                scope.launch {
+                    testResult = ConnectionTest.reminders(base, token)
+                    testing = false
+                }
+            },
+            enabled = !testing,
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text(if (testing) "Testing..." else "Test connection") }
+        testResult?.let { result ->
+            Spacer(Modifier.height(8.dp))
+            SelectionContainer {
+                Text(
+                    result,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                )
+            }
         }
     }
 }
