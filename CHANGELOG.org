@@ -1,5 +1,26 @@
 #+title: reminders changelog
 
+* Settings import: fill the API configuration from a bundle file (v14)
+
+First setup on a new device no longer means typing the API base URL
+and token by hand. The Settings tab gains an Import settings section
+at the top: pick a settings bundle file from the synced folder (or
+open one straight from the folder browser, which routes into the app
+as a VIEW intent and lands on the Settings tab), see which fields it
+fills, approve once, and both values land through the same store the
+Settings tab saves with. The post-import probe then runs the same
+call the Test connection button makes and the raw outcome is shown
+verbatim. Values are never displayed anywhere in the flow: the
+summary names fields, the result names the section.
+
+A bundle addressed to another app is refused by name before any
+approval is offered, a malformed file shows the raw parse error, and
+fields the app does not know are reported as unused rather than
+silently dropped, so one bundle shape can carry a superset for
+several apps. The bundle format is generic across apps: JSON with
+the app id, a format version, and simple scalar fields keyed by
+stable names.
+
 * Compose previews cover every screen, row, and dialog (v13)
 
 Every main surface now has Compose @Preview coverage: the five tabs

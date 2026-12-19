@@ -141,6 +141,11 @@ class MainActivity : ComponentActivity() {
      *  its detail (with the formatted note) as soon as it is in state. */
     private var openReminderId by mutableStateOf<String?>(null)
 
+    /** A settings bundle (application/json) opened from outside (the
+     * synced settings folder): the app lands on Settings with the file
+     * preloaded for the one approval tap. */
+    private var pendingImportUri by mutableStateOf<String?>(null)
+
     /** Step 1 of the location grant flow: FOREGROUND permissions only.
      *  Background must never ride along in this request (see
      *  onGrantLocation). The callback refreshes the visible status and,
@@ -156,6 +161,15 @@ class MainActivity : ComponentActivity() {
             showBackgroundHelp = true
         }
         scope.launch(Dispatchers.IO) { GeofenceManager.sync(this@MainActivity) }
+    }
+
+    /** A settings bundle opened from the synced settings folder (a
+     *  VIEW intent for a JSON file): park it for the Settings tab,
+     *  which the app lands on for the one approval tap. */
+    private fun captureImportIntent(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_VIEW && intent.type == "application/json") {
+            intent.data?.let { pendingImportUri = it.toString() }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -188,6 +202,7 @@ class MainActivity : ComponentActivity() {
             )
         }
         openReminderId = intent?.getStringExtra(Notifier.EXTRA_ID)
+        captureImportIntent(intent)
         Notifier.ensureChannel(this)
         ApiClient.configure(this)
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -219,6 +234,7 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 RemindersApp(
                     state = appState, status = status, queueCount = queueCount, online = online,
+                    pendingImportUri = pendingImportUri,
                     onReload = { reload() },
                     run = { block -> runSync(block) },
                     requestLocationPermission = { requestLocationPermissions() },
@@ -374,6 +390,7 @@ fun RemindersApp(
     onGrantLocation: () -> Unit,
     openReminderId: String? = null,
     onOpenReminderHandled: () -> Unit = {},
+    pendingImportUri: String? = null,
     showBackgroundHelp: Boolean,
     onDismissBackgroundHelp: () -> Unit,
     onOpenSettingsFromHelp: () -> Unit,
@@ -381,6 +398,14 @@ fun RemindersApp(
     val ctx = LocalContext.current
     val pagerState = rememberPagerState(pageCount = { 5 })
     val pagerScope = rememberCoroutineScope()
+
+    // A settings bundle opened from outside lands on the Settings tab
+    // with the import section front and center.
+    LaunchedEffect(pendingImportUri) {
+        if (!pendingImportUri.isNullOrBlank()) {
+            pagerScope.launch { pagerState.scrollToPage(4) }
+        }
+    }
     var detail by remember { mutableStateOf<Reminder?>(null) }
     var snoozeFor by remember { mutableStateOf<Reminder?>(null) }
     var showCreate by remember { mutableStateOf(false) }
@@ -445,7 +470,7 @@ fun RemindersApp(
                     onDelete = { s -> run { SyncEngine.deleteSeries(ctx, s) } },
                 )
                 2 -> PastTab(state, onItem = { detail = it })
-                4 -> SettingsTab()
+                4 -> SettingsTab(pendingImportUri = pendingImportUri, onImported = onReload)
                 else -> PlacesTab(
                     state,
                     hasPermission = GeofenceManager.hasLocationPermission(ctx),
@@ -1205,7 +1230,7 @@ fun PlaceForm(
  *  the values immediately and kicks a sync. Test connection probes
  *  the values as typed, before saving, and shows the raw result. */
 @Composable
-fun SettingsTab() {
+fun SettingsTab(pendingImportUri: String? = null, onImported: () -> Unit = {}) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var base by remember { mutableStateOf(LocalStore.apiBase(ctx) ?: "") }
@@ -1214,6 +1239,8 @@ fun SettingsTab() {
     var testing by remember { mutableStateOf(false) }
     var testResult by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        ImportSection(pendingUri = pendingImportUri, onImported = onImported)
+        Spacer(Modifier.height(16.dp))
         Text("API configuration", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
         Text(
