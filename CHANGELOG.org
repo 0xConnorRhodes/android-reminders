@@ -1,6 +1,6 @@
 #+title: reminders changelog
 
-* Compose previews cover every screen, row, and dialog
+* Compose previews cover every screen, row, and dialog (v13)
 
 Every main surface now has Compose @Preview coverage: the five tabs
 (empty and populated states), the reminder row in all its states
